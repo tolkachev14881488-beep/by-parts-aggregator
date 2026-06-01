@@ -76,6 +76,17 @@ docker compose up --build
 .\run.ps1
 ```
 
+### Публичный URL (пока запущен `publish.ps1`)
+
+Скрипт поднимает API и туннель Cloudflare (бесплатно, без аккаунта). Ссылка сохраняется в `PUBLIC_URL.txt`.
+
+```powershell
+.\publish.ps1
+```
+
+Постоянный хостинг: [Render](https://render.com) → New Web Service → репозиторий `by-parts-aggregator` (есть `render.yaml`).  
+Или Fly.io: `flyctl auth login` → `flyctl launch` (см. `fly.toml`), секрет `FLY_API_TOKEN` в GitHub для auto-deploy.
+
 ## Тесты
 
 ```bash

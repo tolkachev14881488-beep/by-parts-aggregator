@@ -9,5 +9,9 @@ services:
         value: "true"
       - key: USE_REDIS
         value: "false"
+      - key: STORE_SEARCH_CONCURRENCY
+        value: "1"
+      - key: SEARCH_TIMEOUT_SEC
+        value: "120"
       - key: LLM_API_KEY
         sync: false

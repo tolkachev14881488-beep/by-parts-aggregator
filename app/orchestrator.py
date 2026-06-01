@@ -47,8 +47,14 @@ async def run_search(request: SearchRequest) -> SearchResult:
         return cached
 
     agents = get_all_agents()
-    tasks = [_search_store(agent, request) for agent in agents]
-    gathered = await asyncio.gather(*tasks)
+    concurrency = max(1, settings.store_search_concurrency)
+    semaphore = asyncio.Semaphore(concurrency)
+
+    async def _limited(agent: StoreAgent) -> tuple[str, list[PartOffer], StoreError | None]:
+        async with semaphore:
+            return await _search_store(agent, request)
+
+    gathered = await asyncio.gather(*[_limited(agent) for agent in agents])
 
     all_offers: list[PartOffer] = []
     errors: list[StoreError] = []

@@ -12,9 +12,12 @@ class Settings(BaseSettings):
     max_agent_steps: int = 15
     cache_ttl_sec: int = 1800
     playwright_headless: bool = True
+    store_search_concurrency: int = 2
 
     redis_url: str = "redis://localhost:6379/0"
     use_redis: bool = False
+
+    port: int = 8000
 
 
 settings = Settings()
