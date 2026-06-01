@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: by-parts-aggregator
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PLAYWRIGHT_HEADLESS
+        value: "true"
+      - key: USE_REDIS
+        value: "false"
+      - key: LLM_API_KEY
+        sync: false
