@@ -1,6 +1,8 @@
-# Агрегатор автозапчастей (Беларусь)
+# Vibe Parts — агрегатор автозапчастей (Беларусь)
 
 **Репозиторий:** https://github.com/tolkachev14881488-beep/by-parts-aggregator
+
+Современный веб-интерфейс: тёмная тема, карточки результатов, поиск одной строкой.
 
 Сервис ищет детали по **марке**, **модели** и **названию** в магазинах:
 
@@ -93,8 +95,10 @@ docker compose up --build
 .\publish.ps1
 ```
 
-Постоянный хостинг: [Render](https://render.com) → New Web Service → репозиторий `by-parts-aggregator` (есть `render.yaml`).  
-Или Fly.io: `flyctl auth login` → `flyctl launch` (см. `fly.toml`), секрет `FLY_API_TOKEN` в GitHub для auto-deploy.
+Ссылка появится в `PUBLIC_URL.txt` и откроется в браузере (Cloudflare Quick Tunnel).
+
+**Постоянный хостинг (рекомендуется):** [Render](https://render.com) → **New Web Service** → репозиторий `by-parts-aggregator` → Blueprint `render.yaml` (Docker + Playwright).  
+Или Fly.io: `flyctl launch` (см. `fly.toml`).
 
 ## Тесты
 

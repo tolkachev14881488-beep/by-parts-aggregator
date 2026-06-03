@@ -30,14 +30,24 @@ try {
   Write-Host "API not ready yet — open http://127.0.0.1:$port in a few seconds"
 }
 
-$cf = Get-Command cloudflared -ErrorAction SilentlyContinue
-if (-not $cf) {
-  $cfPath = "${env:ProgramFiles}\Cloudflare\cloudflared\cloudflared.exe"
-  if (-not (Test-Path $cfPath)) { $cfPath = "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe" }
-  if (Test-Path $cfPath) { $cf = Get-Item $cfPath }
+$cfExe = $null
+$cmd = Get-Command cloudflared -ErrorAction SilentlyContinue
+if ($cmd) { $cfExe = $cmd.Source }
+if (-not $cfExe) {
+  foreach ($p in @(
+    "${env:ProgramFiles}\Cloudflare\cloudflared\cloudflared.exe",
+    "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe",
+    "$env:LOCALAPPDATA\Microsoft\WinGet\Links\cloudflared.exe"
+  )) {
+    if (Test-Path $p) { $cfExe = $p; break }
+  }
+}
+if (-not $cfExe) {
+  $found = Get-ChildItem -Path "${env:ProgramFiles}","${env:LOCALAPPDATA}" -Filter "cloudflared.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($found) { $cfExe = $found.FullName }
 }
 
-if (-not $cf) {
+if (-not $cfExe) {
   Write-Host ""
   Write-Host "Локально:  http://127.0.0.1:$port"
   Write-Host "Публично:  winget install Cloudflare.cloudflared  затем снова .\publish.ps1"
@@ -48,7 +58,7 @@ if (-not $cf) {
 
 $log = Join-Path $env:TEMP "cf-vibe.log"
 Remove-Item $log -ErrorAction SilentlyContinue
-$cfExe = if ($cf.Source) { $cf.Source } else { $cf.FullName }
+Write-Host "cloudflared: $cfExe"
 Start-Process -WindowStyle Hidden -FilePath $cfExe `
   -ArgumentList "tunnel","--url","http://127.0.0.1:$port","--logfile",$log
 
