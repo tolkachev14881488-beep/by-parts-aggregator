@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import re
 from urllib.parse import urlparse
 
-# Paths that are never product detail pages
 _BLOCKED_PATH_FRAGMENTS = (
     "/account/",
     "/cart",
@@ -22,10 +22,10 @@ _BLOCKED_PATH_FRAGMENTS = (
     "/pravila",
     "/vozvrat",
     "/sto/",
-    "/search?",
-    "/search/",
+    "/about/",
+    "/compare/",
+    "/search/auto/",
     "/auto/",
-    "/catalog/passenger",
 )
 
 
@@ -33,24 +33,27 @@ def is_product_url(url: str, store: str) -> bool:
     if not url or not url.startswith("http"):
         return False
     path = urlparse(url).path.lower()
-    if any(x in path for x in _BLOCKED_PATH_FRAGMENTS):
-        return False
     if path in ("/", ""):
+        return False
+    if any(x in path for x in _BLOCKED_PATH_FRAGMENTS):
         return False
 
     if store == "armtek":
         return "/product/" in path
 
     if store == "davinagaz":
-        return "/detail/" in path and "artid" in url.lower()
+        if "/detail/" in path:
+            return bool(re.search(r"art[_-]?id", url, re.I))
+        return "/category/" in path and path.count("/") >= 3 and not path.endswith("/category/")
 
     if store == "amk1":
-        return any(x in path for x in ("/product/", "/goods/", "/item/")) or (
-            path.count("/") >= 3 and "/catalog/" not in path and "/oem-" not in path
-        )
+        # https://amk1.by/pricelist/febi_bilstein/39064/
+        if re.search(r"/pricelist/[^/]+/[^/]+/?$", path):
+            return True
+        return any(x in path for x in ("/product/", "/goods/", "/item/"))
 
     if store == "motorex":
-        return any(x in path for x in ("/product/", "/goods/", "/item/", "/catalog/")) and path.count("/") >= 3
+        return any(x in path for x in ("/product/", "/goods/", "/item/")) and path.count("/") >= 3
 
     return "/product/" in path or "/detail/" in path or "/goods/" in path
 

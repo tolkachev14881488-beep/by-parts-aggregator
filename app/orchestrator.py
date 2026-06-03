@@ -74,13 +74,13 @@ async def run_search(request: SearchRequest) -> SearchResult:
             )
 
     all_offers = _dedupe_offers(all_offers)
-    # Prefer stores with real product URLs and relevance
     all_offers.sort(key=_sort_key)
-    if not all_offers:
+
+    if not all_offers and not any(e.error_type == "timeout" for e in errors):
         errors.append(
             StoreError(
                 store="all",
-                message="Ничего не найдено. Проверьте запрос или попробуйте позже.",
+                message="Ничего не найдено. Уточните марку, модель или название детали.",
                 error_type="empty",
             )
         )

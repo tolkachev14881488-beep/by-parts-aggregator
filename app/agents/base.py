@@ -35,9 +35,10 @@ def get_all_agents() -> list[StoreAgent]:
     from app.agents.davinagaz import DavinagazAgent
     from app.agents.motorex import MotorexAgent
 
+    # Reliable stores first (Armtek + AMK1 pricelist)
     return [
-        DavinagazAgent(),
-        Amk1Agent(),
         ArmtekAgent(),
+        Amk1Agent(),
+        DavinagazAgent(),
         MotorexAgent(),
     ]

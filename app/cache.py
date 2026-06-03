@@ -13,7 +13,7 @@ _redis_client: Any | None = None
 
 
 def _cache_key(request: SearchRequest) -> str:
-    raw = f"v2|{request.brand}|{request.model}|{request.year}|{request.part_name}|{request.city}"
+    raw = f"v3|{request.brand}|{request.model}|{request.year}|{request.part_name}|{request.city}"
     return "search:" + hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -50,6 +50,8 @@ def get_cached(request: SearchRequest) -> SearchResult | None:
 
 
 def set_cached(request: SearchRequest, result: SearchResult) -> None:
+    if not result.results:
+        return
     key = _cache_key(request)
     result.cached = False
     payload = result.model_dump_json()

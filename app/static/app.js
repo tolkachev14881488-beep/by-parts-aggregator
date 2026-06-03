@@ -118,12 +118,13 @@ form.addEventListener('submit', async (e) => {
       errorsEl.textContent = result.errors.map((e) => `${storeNames[e.store] || e.store}: ${e.message}`).join(' · ');
     }
 
-    if (n === 0) {
-      setStatus('error', `Ничего не найдено по запросу «${req.part_name}» для ${req.brand} ${req.model}`);
-      resultsSection.classList.add('visible');
-      resultsGrid.innerHTML = '<div class="empty-state"><p>Попробуйте уточнить название детали или год выпуска</p></div>';
-      return;
-    }
+        if (n === 0) {
+          setStatus('error', `Ничего не найдено: ${req.brand} ${req.model}, ${req.part_name}`);
+          resultsSection.classList.add('visible');
+          resultsGrid.innerHTML =
+            '<div class="empty-state"><p>Попробуйте другую формулировку, например: «opel astra g клапанная крышка»</p></div>';
+          return;
+        }
 
     const stores = [...new Set(result.results.map((r) => r.store))];
     setStatus('success', `Найдено ${n} позиций · ${req.brand} ${req.model} · ${req.part_name}`);

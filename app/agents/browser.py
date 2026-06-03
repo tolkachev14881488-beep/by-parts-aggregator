@@ -47,7 +47,15 @@ async def browser_page() -> AsyncIterator[Page]:
         viewport={"width": 1280, "height": 900},
     )
     page = await context.new_page()
-    page.set_default_timeout(30_000)
+    page.set_default_timeout(45_000)
+
+    async def _block_heavy(route) -> None:
+        if route.request.resource_type in ("image", "font", "media"):
+            await route.abort()
+        else:
+            await route.continue_()
+
+    await page.route("**/*", _block_heavy)
     try:
         yield page
     finally:
