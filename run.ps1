@@ -11,5 +11,12 @@ python -m playwright install chromium
 if (-not (Test-Path ".env")) {
     Copy-Item .env.example .env
 }
+$env:PYTHONPATH = $PSScriptRoot
+$on8000 = Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($on8000) {
+    Write-Host "Port 8000 is busy — stop the old server (Ctrl+C in its terminal), then run .\run.ps1 again."
+}
 Write-Host "Open http://127.0.0.1:8000"
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+Write-Host "Check http://127.0.0.1:8000/health — must show api_version: 2"
+Write-Host "First search may take 1-2 min (Playwright opens store sites)."
+& .\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000 --reload

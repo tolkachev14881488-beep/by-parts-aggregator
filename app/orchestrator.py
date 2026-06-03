@@ -74,7 +74,16 @@ async def run_search(request: SearchRequest) -> SearchResult:
             )
 
     all_offers = _dedupe_offers(all_offers)
+    # Prefer stores with real product URLs and relevance
     all_offers.sort(key=_sort_key)
+    if not all_offers:
+        errors.append(
+            StoreError(
+                store="all",
+                message="Ничего не найдено. Проверьте запрос или попробуйте позже.",
+                error_type="empty",
+            )
+        )
 
     result = SearchResult(
         request=request,

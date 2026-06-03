@@ -9,6 +9,14 @@ def test_search_request():
     assert req.brand == "VW"
 
 
+def test_search_body_from_query():
+    from app.search_body import SearchBody
+
+    req = SearchBody.from_dict({"query": "опель астра g 2012 клапанная крышка"}).to_search_request()
+    assert req.brand == "Opel"
+    assert req.part_name
+
+
 def test_part_offer_requires_absolute_url():
     offer = PartOffer(
         store="davinagaz",

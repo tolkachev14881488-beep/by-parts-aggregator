@@ -1,4 +1,4 @@
-# Public URL via Cloudflare Quick Tunnel (no account) + local API
+# Запуск API + публичная ссылка (Cloudflare Quick Tunnel)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -9,33 +9,51 @@ python -m playwright install chromium 2>$null
 
 if (-not (Test-Path ".env")) { Copy-Item .env.example .env }
 
+$env:PYTHONPATH = $PSScriptRoot
 $port = 8000
+
+# Освободить порт
+Get-NetTCPConnection -LocalPort $port -ErrorAction SilentlyContinue |
+  ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+Start-Sleep 1
+
+Write-Host "Starting API on http://127.0.0.1:$port ..."
+Start-Process -WindowStyle Hidden -FilePath ".\.venv\Scripts\uvicorn.exe" `
+  -ArgumentList "app.main:app","--host","127.0.0.1","--port",$port `
+  -WorkingDirectory $PSScriptRoot
+
+Start-Sleep 4
 try {
-  (Invoke-WebRequest -Uri "http://127.0.0.1:$port/health" -UseBasicParsing -TimeoutSec 2) | Out-Null
-  Write-Host "API already running on port $port"
+  $health = Invoke-RestMethod -Uri "http://127.0.0.1:$port/health" -TimeoutSec 10
+  Write-Host "Health: api_version=$($health.api_version) accepts_query=$($health.accepts_query_field)"
 } catch {
-  Start-Process -WindowStyle Hidden python -ArgumentList "-m","uvicorn","app.main:app","--host","127.0.0.1","--port",$port
-  Start-Sleep 3
+  Write-Host "API not ready yet — open http://127.0.0.1:$port in a few seconds"
 }
 
 $cf = Get-Command cloudflared -ErrorAction SilentlyContinue
-if (-not $cf -and (Test-Path "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe")) {
-  $cf = Get-Item "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe"
-}
 if (-not $cf) {
-  Write-Host "Install cloudflared: winget install Cloudflare.cloudflared"
-  Write-Host "Local only: http://127.0.0.1:$port"
-  Start-Process "http://127.0.0.1:$port"
-  exit
+  $cfPath = "${env:ProgramFiles}\Cloudflare\cloudflared\cloudflared.exe"
+  if (-not (Test-Path $cfPath)) { $cfPath = "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe" }
+  if (Test-Path $cfPath) { $cf = Get-Item $cfPath }
 }
 
-Write-Host "Starting public tunnel..."
-$log = Join-Path $env:TEMP "cf-tunnel-vibe.log"
+if (-not $cf) {
+  Write-Host ""
+  Write-Host "Локально:  http://127.0.0.1:$port"
+  Write-Host "Публично:  winget install Cloudflare.cloudflared  затем снова .\publish.ps1"
+  Write-Host "Или:       задеплойте на Render — см. README.md"
+  Start-Process "http://127.0.0.1:$port"
+  exit 0
+}
+
+$log = Join-Path $env:TEMP "cf-vibe.log"
 Remove-Item $log -ErrorAction SilentlyContinue
-Start-Process -WindowStyle Hidden -FilePath $cf.Source -ArgumentList "tunnel","--url","http://127.0.0.1:$port","--logfile",$log
+$cfExe = if ($cf.Source) { $cf.Source } else { $cf.FullName }
+Start-Process -WindowStyle Hidden -FilePath $cfExe `
+  -ArgumentList "tunnel","--url","http://127.0.0.1:$port","--logfile",$log
 
 $url = $null
-for ($i = 0; $i -lt 30; $i++) {
+for ($i = 0; $i -lt 35; $i++) {
   Start-Sleep 1
   if (Test-Path $log) {
     $m = Select-String -Path $log -Pattern "https://[a-z0-9-]+\.trycloudflare\.com" | Select-Object -First 1
@@ -44,10 +62,11 @@ for ($i = 0; $i -lt 30; $i++) {
 }
 
 if ($url) {
-  Write-Host "Public URL: $url"
-  $url | Set-Content -Path "PUBLIC_URL.txt" -Encoding utf8
+  Write-Host ""
+  Write-Host "Публичная ссылка: $url"
+  $url | Set-Content -Path "PUBLIC_URL.txt" -Encoding utf8NoBOM
   Start-Process $url
 } else {
-  Write-Host "Tunnel starting... open $log or use http://127.0.0.1:$port"
+  Write-Host "Туннель запускается… Локально: http://127.0.0.1:$port"
   Start-Process "http://127.0.0.1:$port"
 }

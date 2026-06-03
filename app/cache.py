@@ -13,7 +13,7 @@ _redis_client: Any | None = None
 
 
 def _cache_key(request: SearchRequest) -> str:
-    raw = f"{request.brand}|{request.model}|{request.year}|{request.part_name}|{request.city}"
+    raw = f"v2|{request.brand}|{request.model}|{request.year}|{request.part_name}|{request.city}"
     return "search:" + hashlib.sha256(raw.encode()).hexdigest()
 
 

@@ -102,7 +102,10 @@ async def run_agent_search(agent: StoreAgent, request: SearchRequest) -> list[Pa
     timeout = settings.search_timeout_sec
 
     async with browser_page() as page:
-        await page.goto(agent.base_url, wait_until="domcontentloaded", timeout=timeout * 1000)
+        from app.agents.page_utils import dismiss_overlays, goto_page
+
+        await goto_page(page, agent.base_url, wait_sec=1)
+        await dismiss_overlays(page)
 
         if not planner.enabled:
             return await scripted_search(page, agent, request)

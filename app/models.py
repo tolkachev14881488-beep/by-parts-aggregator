@@ -15,6 +15,8 @@ class Availability(str, Enum):
 
 
 class SearchRequest(BaseModel):
+    """Нормализованный запрос после разбора (внутренний и в ответе API)."""
+
     brand: str = Field(..., min_length=1, examples=["Volkswagen"])
     model: str = Field(..., min_length=1, examples=["Polo"])
     year: int | None = Field(None, ge=1950, le=2030)

@@ -60,7 +60,7 @@ async def page_snapshot(page: Page, max_links: int = 40) -> str:
     url = page.url
     lines = [f"URL: {url}", f"Title: {title}", "Interactive elements:"]
 
-    for el in await page.locator("a[href]").all()[:max_links]:
+    for el in (await page.locator("a[href]").all())[:max_links]:
         try:
             text = (await el.inner_text()).strip().replace("\n", " ")[:80]
             href = await el.get_attribute("href")
@@ -69,7 +69,7 @@ async def page_snapshot(page: Page, max_links: int = 40) -> str:
         except Exception:
             continue
 
-    for el in await page.locator("input, select, textarea, button").all()[:25]:
+    for el in (await page.locator("input, select, textarea, button").all())[:25]:
         try:
             tag = await el.evaluate("e => e.tagName.toLowerCase()")
             name = await el.get_attribute("name") or await el.get_attribute("id") or ""
@@ -104,20 +104,113 @@ def normalize_url(base: str, href: str) -> str | None:
     return full
 
 
-async def extract_product_links(page: Page, base_url: str, limit: int = 15) -> list[dict[str, str]]:
+def _is_search_or_list_url(url: str) -> bool:
+    path = urlparse(url).path.lower()
+    query = urlparse(url).query.lower()
+    if any(x in path for x in ("/search", "/cart", "/login", "/basket", "/compare")):
+        return True
+    if any(x in query for x in ("query=", "q=", "s=", "search=")):
+        return True
+    return False
+
+
+async def extract_product_links(page: Page, base_url: str, limit: int = 20) -> list[dict[str, str]]:
     """Heuristic extraction of product-like links from listing pages."""
     base_host = urlparse(base_url).netloc
     items: list[dict[str, str]] = []
     seen: set[str] = set()
 
-    patterns = (
+    # Structured data (often has real product URLs)
+    try:
+        ld_items = await page.evaluate(
+            """() => {
+            const out = [];
+            for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+              try {
+                const data = JSON.parse(s.textContent);
+                const list = Array.isArray(data) ? data : [data];
+                for (const node of list) {
+                  const graph = node['@graph'] || [node];
+                  for (const item of graph) {
+                    if (item['@type'] === 'Product' || item['@type']?.includes?.('Product')) {
+                      const url = item.url || item.offers?.url;
+                      const name = item.name;
+                      if (url && name) out.push({ title: name, product_url: url });
+                    }
+                  }
+                }
+              } catch (_) {}
+            }
+            return out;
+          }"""
+        )
+        for row in ld_items or []:
+            full = normalize_url(base_url, row.get("product_url", ""))
+            title = (row.get("title") or "").strip()
+            if full and title and urlparse(full).netloc == base_host and not _is_search_or_list_url(full):
+                if full not in seen:
+                    seen.add(full)
+                    items.append({"title": title[:200], "product_url": full})
+    except Exception:
+        pass
+
+    path_patterns = (
         r"/detail/",
+        r"/product/",
         r"/product",
         r"/goods/",
         r"/item/",
-        r"/catalog/.+/",
         r"/zapchast",
+        r"/catalog/.+/.+",
+        r"/auto/.+/.+",
+        r"/part/",
+        r"/tovar",
     )
+
+    card_selectors = (
+        "a[href*='/detail/']",
+        "a[href*='/product']",
+        "a[href*='/goods/']",
+        "a[href*='/item/']",
+        ".product a[href]",
+        ".product-item a[href]",
+        ".catalog-item a[href]",
+        ".goods-item a[href]",
+        "[class*='product'] a[href]",
+        "[class*='catalog'] a[href]",
+        "a.product-title",
+        "a.name[href]",
+    )
+
+    async def _add_link(href: str | None, text: str) -> None:
+        if len(items) >= limit:
+            return
+        full = normalize_url(base_url, href or "")
+        if not full or urlparse(full).netloc != base_host:
+            return
+        if full in seen or _is_search_or_list_url(full):
+            return
+        path = urlparse(full).path.lower()
+        if "/product/" not in path and "/detail/" not in path:
+            if not any(re.search(p, path) for p in path_patterns):
+                if not re.search(r"/[a-z0-9_-]{4,}/[a-z0-9_-]{3,}", path):
+                    return
+        text = text.strip().replace("\n", " ")
+        if len(text) < 3:
+            return
+        seen.add(full)
+        items.append({"title": text[:200], "product_url": full})
+
+    for sel in card_selectors:
+        if len(items) >= limit:
+            break
+        for el in (await page.locator(sel).all())[: limit * 2]:
+            try:
+                href = await el.get_attribute("href")
+                text = await el.inner_text()
+                await _add_link(href, text)
+            except Exception:
+                continue
 
     for el in await page.locator("a[href]").all():
         if len(items) >= limit:
@@ -127,11 +220,11 @@ async def extract_product_links(page: Page, base_url: str, limit: int = 15) -> l
             full = normalize_url(base_url, href or "")
             if not full or urlparse(full).netloc != base_host:
                 continue
-            if full in seen:
+            if full in seen or _is_search_or_list_url(full):
                 continue
             path = urlparse(full).path.lower()
-            if not any(re.search(p, path) for p in patterns) and "/detail/" not in path:
-                if not re.search(r"/[a-z0-9_-]{3,}/[a-z0-9_-]+", path):
+            if not any(re.search(p, path) for p in path_patterns):
+                if not re.search(r"/[a-z0-9_-]{4,}/[a-z0-9_-]{3,}", path):
                     continue
             text = (await el.inner_text()).strip().replace("\n", " ")
             if len(text) < 3:
